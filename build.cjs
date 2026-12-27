@@ -5,7 +5,20 @@ const {notes,topics,guide,details}=window.FCR;
 const pad=n=>String(n).padStart(3,'0');
 const valid=n=>Number.isInteger(n)&&n>0&&n<=notes.length;
 const ref=n=>'['+pad(n)+'](#n'+pad(n)+')';
-const output=['# 自由卷积回归 · 研究卡片','[回到首页](README.md) · [理论导读](GUIDE.md)','这是按问题重写的研究摘要和选定推导。关联编号指向被原文提及的其他研究。'];
+require('./assets/book.js');
+const book=window.FCRBook,owner=new Map();
+const parts=['# 自由卷积回归的基本理论','[交互模型](https://pack-carben.github.io/Free-Convolution-Regression/) · [原编号索引](INDEX.md) · [观测距离与自由响应](FRAMEWORK.md)','先沿五章主线阅读，再按假设的变化进入专题。下列推导为研究稿，引用的最优风险结论仍待独立复核。'];
+book.forEach(([name,title,desc,ranges,body],j)=>{
+ const ids=ranges.split(' ').flatMap(v=>{const [a,b=a]=v.split('-').map(Number);return Array.from({length:b-a+1},(_,i)=>a+i)});
+ for(const id of ids){
+  if(!valid(id)||owner.has(id))throw Error('Invalid grouping '+id);
+  owner.set(id,j+1);
+ }
+ parts.push('<a id="ch'+(j+1)+'"></a>','## '+(j<5?'第 '+(j+1)+' 章':'专题 '+'ABCD'[j-5])+'　'+title,desc,body.replace(/^## /gm,'### '),'<details><summary>关联研究记录（'+ids.length+'）</summary>\n\n'+ids.map(i=>'['+pad(i)+'](INDEX.md#n'+pad(i)+')').join(' · ')+'\n\n</details>');
+});
+if(owner.size!==notes.length)throw Error('Missing chapter assignments');
+fs.writeFileSync('GUIDE.md',parts.join('\n\n')+'\n');
+const output=['# 原始研究编号索引','[回到首页](README.md) · [阅读理论正文](GUIDE.md)','下列记录沿用原来的领域分组。每条记录都链接到归并后的章节。'];
 if(notes.length!==181||topics.length!==8)throw Error('Missing research cards');
 for(const [k,topic] of topics.entries()){
  const [slug,name,q,intro,ids]=topic;
@@ -15,7 +28,7 @@ for(const [k,topic] of topics.entries()){
   if(g!==k)return;
   const id=j+1;
   if(!text||!refs.every(valid))throw Error(id);
-  output.push('<a id="n'+pad(id)+'"></a>','### '+pad(id)+'　'+title,text);
+  output.push('<a id="n'+pad(id)+'"></a>','### '+pad(id)+'　'+title,'[所属章节 · '+book[owner.get(id)-1][0]+'](GUIDE.md#ch'+owner.get(id)+')',text);
   if(details[id])output.push(details[id].replace(/^## /gm,'#### '));
   const back=notes.flatMap((r,b)=>r[2].includes(id)?[b+1]:[]);
   if(refs.length)output.push('引用　'+refs.map(ref).join(' · '));
@@ -23,5 +36,5 @@ for(const [k,topic] of topics.entries()){
  })
 }
 fs.writeFileSync('INDEX.md',output.join('\n\n')+'\n');
-fs.writeFileSync('GUIDE.md',guide.replace(/notes\/[a-z]+\/(\d+)\.md/g,'INDEX.md#n$1')+'\n');
+fs.writeFileSync('FRAMEWORK.md',guide.replace(/notes\/[a-z]+\/(\d+)\.md/g,'INDEX.md#n$1')+'\n');
 console.log(notes.length,'cards,',notes.reduce((a,r)=>a+r[2].length,0),'references,',Object.keys(details).length,'extended explanations');

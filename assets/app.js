@@ -11,38 +11,107 @@ const back = n=>all.filter(i=>notes[i-1][2].includes(n));
 const escapeHTML = s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const row = (i,full=false)=>`<a class="row" href="#note/${i}"><span class="number">${pad(i)}</span><strong>${notes[i-1][0]}</strong>${full?'<span class="dim">'+topics[notes[i-1][1]][1]+'</span><span class="num">'+notes[i-1][2].length+' 条引用</span>':''}<span class="arr">↗</span></a>`;
 const label = (s)=>'<div class="eyebrow">'+s+'</div>';
-const hero = `<section class="hero"><div>${label('Free Convolution Regression')}<h1>自由卷积回归</h1><p>当自变量、系数与因变量都是分布，能从有限的谱观测中，恢复一整条系数分布吗？</p><div class="actions"><a class="cta" href="#note/8">从模型开始 <b>→</b></a><a class="textlink" href="#guide">理论导读 ↗</a></div></div>
-<figure><svg class="plot" viewBox="0 0 640 302" aria-label="等权二点律与方差为 t 的半圆分布的自由加卷积密度，临界值为 1" role="img"></svg>
-<figcaption class="figline"><span>图 01　自由热流中的谱带合并</span><label><input type="range" id="time" aria-label="半圆分布方差" min="0.12" max="2.88" step="0.02" value="0.72"><output for="time"></output></label></figcaption></figure></section>`;
-// Biane parametrization for the equal two-atom source at ±1. Do not connect through a gap.
-function wave(){
- const svg=main.querySelector('.plot'),slider=main.querySelector('#time');
- const points=(t)=>{
-  let path='';
-  const gap=Math.sqrt(t*t+8*t),lo=Math.sqrt(Math.max(0,(2+t-gap)/2)),hi=Math.sqrt((2+t+gap)/2);
-  for(const side of [-1,1]){
-   for(let j=0;j<=175;j++){
-    const u=side*((lo+hi)/2+(hi-lo)/2*Math.cos(Math.PI*j/175));
-    const w=(t+Math.sqrt(t*t+16*u*u))/2,y2=Math.max(0,w-1-u*u);
-    const x=2*u*(1-1/w),d=Math.sqrt(y2)/(Math.PI*t);
-    path+=(j===0?'M':'L')+(244+42*t+x*62).toFixed(2)+' '+(180+37*t-202*d).toFixed(2);
-   }
-  }
-  return path;
- };
- let p='';
- for(let i=0;i<=46;i++){
-  const t=.12+i*.06;
-  p+='<path d="'+points(t)+'" fill="#faf9f4" stroke="none"/><path d="'+points(t)+'" fill="none" stroke="#00645e" stroke-width="1.12" opacity="'+(.55+i*.009)+'"/>';
- }
- svg.innerHTML=`<g fill="none" stroke="#bacac0" stroke-dasharray="2 5" stroke-width=".8"><path d="M34 175H501M58 197H531M87 223H559M115 249H588M145 276H619M244 42V180L365 287"/></g>
- <g font-family="Georgia,serif" fill="#476560" font-size="17"><text x="12" y="23">μ<tspan baseline-shift="sub" font-size="12">t</tspan> = ½ (δ₋₁ + δ₁) ⊞ S<tspan baseline-shift="sub" font-size="12">t</tspan></text></g>
- ${p}<path id="slice" stroke="#d95726" stroke-width="3" fill="none" stroke-linejoin="round"/><text id="state" x="608" y="57" text-anchor="end" font-size="15" fill="#9c461f"></text>`;
- slider.oninput=()=>{let t=+slider.value;svg.querySelector('#slice').setAttribute('d',points(t));main.querySelector('output').textContent='t = '+t.toFixed(2);svg.querySelector('#state').textContent=t<1?'双谱带':t>1?'单谱带':'临界合并'};
- slider.oninput();
+const book=window.FCRBook;
+const idsFor=s=>s.split(' ').flatMap(v=>{const [a,b=a]=v.split('-').map(Number);return Array.from({length:b-a+1},(_,i)=>a+i)});
+const chapters=book.map(([name,title,desc,ranges,body],i)=>({name,title,desc,ids:idsFor(ranges),body,n:i+1}));
+const owner=i=>chapters.find(c=>c.ids.includes(i));
+const chapterName=c=>c.n<=5?'第 '+c.n+' 章 · '+c.name:'专题 '+('ABCD'[c.n-6])+' · '+c.name;
+const list=(start,end)=>chapters.slice(start,end).map(c=>`<a class="chapter" href="#chapter/${c.n}"><span class="step">${c.n<=5?'0'+c.n:'ABCD'[c.n-6]}</span><div><small>${c.name}</small><h3>${c.title}</h3><p>${c.desc}</p></div><span class="arr">→</span></a>`).join('');
+const formula='<div class="equation" aria-label="G i 等于 A 自由加卷积 H i 与 beta 的自由乘卷积"><i>G</i><sub>i</sub> = <i>A</i> ⊞ (<i>H</i><sub>i</sub> ⊠ <em>β</em>)</div>';
+const hero=`<section class="hero"><div>${label('Free Convolution Regression')}<h1>自由卷积回归</h1><p>给定几组输入谱与输出谱，学习它们共享的系数分布 β，再预测一组新输入的输出谱。</p>${formula}
+<div class="meaning"><span><b>Hᵢ</b> 输入谱</span><span><b>β</b> 系数分布</span><span><b>A</b> 背景谱</span><span><b>Gᵢ</b> 输出谱</span></div>
+<div class="actions"><a class="cta" href="#chapter/1">从模型读起 <b>→</b></a><a class="textlink" href="#guide">理论总览 ↗</a></div></div>
+${experiment()}</section>`;
+function experiment(){
+ return `<figure class="lab"><div class="labHead"><span>两套模型，哪一套能预测新输入？</span><output id="hval" for="level"></output></div>
+ <div class="keys"><span>甲 · 双点系数，单峰背景</span><span>乙 · 常数系数，双峰背景</span></div>
+ <svg class="spectrum" role="img" viewBox="0 0 570 222" aria-label="两套模型在给定输入强度下的输出谱密度"></svg>
+ <div class="levels"><label for="level">输入 H = δₕ</label><input id="level" type="range" min="0" max="2" step=".02" value="2"><div>${['背景','训练','预测'].map((t,n)=>'<button data-level="'+n+'">'+n+' '+t+'</button>').join('')}</div></div>
+ <figcaption id="result" aria-live="polite"></figcaption></figure>`
 }
-const routes=[['整条 β 能恢复到多准？','从两档输入的统计下界，看到任意输入设计的极限。',[57,58,169,170]],['为什么恰好需要三读？','从条件谱的存在性出发，比较三读估计和二读反例。',[173,174,175,176,177]],['观测能改变预测吗？','改变读谱时刻，再用一位实验检验自由性。',[178,179,180,181]]];
-function paths(){return '<section class="section"><div class="bar"><h2>专题阅读</h2></div><div class="paths">'+routes.map(([t,s,ids],k)=>`<a href="#route/${k}"><small>0${k+1}　/　${ids.length} 篇</small><h3>${t} ↗</h3><p>${s}</p></a>`).join('')+'</div></section>'}
+// Density of the free sum of S_(1/4) and the equal two-point law at ±d, translated by 3+2h.
+function curves(h,d){
+ const t=.25,disc=Math.sqrt(t*t+8*t*d*d),lo=Math.sqrt(Math.max(0,(2*d*d+t-disc)/2)),hi=Math.sqrt((2*d*d+t+disc)/2);
+ let line='',area='';
+ for(const side of [-1,1]){
+  let half='';
+  for(let j=0;j<=240;j++){
+   const u=side*((lo+hi)/2+(hi-lo)/2*Math.cos(Math.PI*j/240));
+   const w=(t+Math.sqrt(t*t+16*d*d*u*u))/2;
+   const density=Math.sqrt(Math.max(0,w-u*u-d*d))/(Math.PI*t);
+   const x=3+2*h+2*u*(1-d*d/w);
+   half+=(j?'L':'M')+(44+46*x).toFixed(3)+' '+(184-246*density).toFixed(3);
+  }
+  line+=half;
+  // The inner endpoint can be above zero for a connected support.
+  area+=half+'L'+half.split('L').pop().split(' ')[0]+' 184L'+half.slice(1).split(' ')[0]+' 184Z';
+ }
+ return {line,area};
+}
+function plot(){
+ const svg=main.querySelector('.spectrum'),slider=main.querySelector('#level');
+ if(!svg)return;
+ const axes=[0,.2,.4,.6].map(y=>`<g transform="translate(44 ${184-y*246})"><path d="M0 0H506" stroke="#c7d3ca" stroke-dasharray="${y? '4 5':'none'}"/><text x="-9" y="5" text-anchor="end">${y}</text></g>`).join('')+[0,2,4,6,8,10].map(n=>`<text x="${44+46*n}" y="207" text-anchor="middle">${n}</text>`).join('');
+ slider.oninput=()=>{
+  const h=Number(slider.value),a=curves(h,h),b=curves(h,1);
+  svg.innerHTML=`<defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="#0f8679" stop-opacity=".4"/><stop offset="1" stop-color="#0f8679" stop-opacity=".05"/></linearGradient></defs>
+  <g fill="#526865" font-size="14">${axes}<text x="44" y="18">输出密度</text><text x="550" y="18" text-anchor="end">谱值</text></g>
+  <path d="${a.area}" fill="url(#wash)"/><path d="${b.area}" fill="#e7793c" opacity=".13"/>
+  <path d="${a.line}" fill="none" stroke="#00685f" stroke-width="3.2"/><path d="${b.line}" fill="none" stroke="#c34f24" stroke-width="2.5" stroke-dasharray="7 4"/>`;
+  main.querySelector('#hval').textContent='h = '+h.toFixed(2);
+  main.querySelector('#result').textContent=h===1?'两条输出谱完全重合。只有这一组，无法辨别哪一套系数是真的。':h===0?'输入归零，只剩背景。甲是单峰，乙的双峰来自背景。':h===2?'在 h = 1 时两套模型完全同谱。换到 h = 2，甲的双峰比乙分得更远。':h<.5?'甲的两段谱已合为一段，乙仍有谱隙。':h===.5?'甲的两段谱刚好在中心接触，乙仍有谱隙。':h<1?'甲的两段谱更靠近中心。两套系数的平均值都是 2。':'甲的两段谱向外分开，乙只随输入平移。';
+  main.querySelectorAll('[data-level]').forEach(el=>el.setAttribute('aria-pressed',String(+el.dataset.level===h)));
+ };
+ main.querySelectorAll('[data-level]').forEach(el=>el.onclick=()=>{slider.value=el.dataset.level;slider.oninput()});slider.oninput();
+}
+function home(){
+ main.innerHTML=hero+`<section class="section mainline"><div class="chapterintro">${label('The model')}<h2>从一条回归式出发</h2><p>先问哪些数据能分辨系数，再推导怎样估计。最后回到同一个例子，检验新输入的预测。</p><a class="textlink" href="#guide">查看整套理论 →</a></div><div>${list(0,5)}</div></section>
+ <section class="section"><div class="bar"><h2>改变一个假设</h2><a class="textlink" href="#branches">四个扩展专题 ↗</a></div><div class="branchlist">${list(5,9)}</div></section>`;
+ plot()
+}
+function intro(branch=false){
+ main.innerHTML=branch?`<div class="intro compact">${label('Model extensions')}<h1>改变一个假设</h1><p class="lead">基础回归观察多组输入谱和输出谱。以下四个专题分别改变可见数据、记录精度、作用路径和自由性假设。每个专题都说明原来的结论还能用到哪里。</p></div><div class="branchlist">${list(5,9)}</div><p class="actions"><a class="textlink" href="#map">按文献关联查看研究图谱 ↗</a></p>`:
+ `<div class="intro compact">${label('Theory · 01 — 05')}<h1>自由卷积回归的基本理论</h1><p class="lead">每组实验给出一对谱。让同一条系数分布和同一条背景谱解释所有组，再用没有参与拟合的新组检验预测。</p>${formula}</div>
+ <div class="section mainline"><div class="chapterintro"><h2>三个层次</h2><p><b>总体。</b> 如果知道每个谱的精确形状，β 是否唯一？</p><p><b>样本。</b> 只看到相关的特征值，怎样恢复 β，误差多大？</p><p><b>预测。</b> 如果只关心新组输出，必须准确恢复系数吗？</p></div><div>${list(0,5)}</div></div><div class="bar"><a class="textlink" href="#branches">四个扩展专题 →</a><a href="#framework">延伸阅读 · 观测距离与自由响应 ↗</a></div>`
+}
+function markdown(raw){
+ const result=document.createElement('template');
+ result.innerHTML=marked.parse(raw.replace(/</g,'&lt;'),{gfm:true});
+ const allowed='A H1 H2 H3 H4 H5 H6 STRONG EM BR HR P PRE CODE TABLE THEAD TBODY TR TH TD BLOCKQUOTE LI OL UL DEL'.split(' ');
+ result.content.querySelectorAll('*').forEach(el=>{
+  if(!allowed.includes(el.tagName)){el.replaceWith(document.createTextNode(el.textContent));return}
+  const to=el.getAttribute('href')||'';
+  for(const a of [...el.attributes])el.removeAttribute(a.name);
+  if(el.tagName==='A'&&/^notes\/[a-z]+\/\d{3}\.md$/.test(to))el.href='#note/'+parseInt(to.split('/').pop());
+  if(el.tagName==='A'&&/^https?:\/\//.test(to)){el.href=to;el.target='_blank';el.rel='noopener noreferrer'}
+ });
+ const walk=document.createTreeWalker(result.content,NodeFilter.SHOW_TEXT);
+ const chunks=[];while(walk.nextNode())chunks.push(walk.currentNode);
+ for(const node of chunks){
+  if(!node.data.includes('_'))continue;
+  const fragment=document.createDocumentFragment();
+  const reg=/_\{([^{}]+)\}|_([A-Za-zβθ])/g;let pos=0;
+  for(const m of node.data.matchAll(reg)){
+   fragment.append(node.data.slice(pos,m.index));const sub=document.createElement('sub');
+   sub.textContent=m[1]||m[2];fragment.append(sub);pos=m.index+m[0].length;
+  }
+  fragment.append(node.data.slice(pos));node.replaceWith(fragment);
+ }
+ return result.content;
+}
+function chapter(n){
+ const c=chapters[n-1],prior=chapters[n-2],next=chapters[n],ext=n>5;
+ const refs=[[2,6,9],[1,3,7],[2,4,6],[3,5,9],[4,8,7],[1,3,9],[2,5,9],[1,5,6],[1,6,7]][n-1];
+ const jump=d=>'<a href="#chapter/'+d.n+'">'+chapterName(d)+'</a>';
+ main.innerHTML=`<div class="crumb"><a href="#${ext?'branches':'guide'}">${ext?'扩展专题':'理论正文'}</a> / ${chapterName(c)} <span class="dim">研究稿</span></div>
+ <div class="paper"><div style="min-width:0"><article><h1>${c.title}</h1></article>
+ <div class="pager">${prior?jump(prior):'<a href="#guide">理论总览</a>'}${n===5?'<a href="#branches">下一步 · 扩展专题 →</a>':next?jump(next)+' →':'<a href="#guide">返回理论总览 →</a>'}</div>
+ <details><summary>查阅本章合并的 ${c.ids.length} 条研究记录</summary>${c.ids.map(i=>row(i)).join('')}</details></div>
+ <aside><h4>理论主线</h4>${chapters.slice(0,5).map(jump).join('')}<h4>扩展专题</h4>${chapters.slice(5).map(jump).join('')}<h4>与本章相连</h4>${refs.map(r=>'<a href="#chapter/'+r+'">'+chapters[r-1].title+' ↗</a>').join('')}</aside></div>`;
+ const a=main.querySelector('article');a.append(markdown(c.body));
+ main.querySelectorAll('aside a').forEach(link=>link.classList.toggle('current',link.hash===location.hash));
+ if([2,5,7].includes(n)){a.querySelector('h2:nth-of-type(2)').insertAdjacentHTML('beforebegin',experiment());plot()}
+}
 const links=Array.from({length:8},()=>Array(8).fill(0));
 for(const [,a,refs] of notes)for(const i of refs){const b=notes[i-1][1];links[a][b]++;links[b][a]++}
 const coord=[[300,182],[132,111],[286,58],[472,87],[505,212],[392,302],[137,290],[112,201]];
@@ -71,14 +140,12 @@ function network(k){
    n.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();n.onclick();main.querySelector('[data-k="'+n.dataset.k+'"]').focus()}};
  });
 }
-function atlas(home,k){
- main.innerHTML=(home?hero:'<div class="intro">'+label('Research network')+'<h1>研究图谱</h1><p class="lead">选择主题查看代表摘要，点选小圆点打开对应摘要。主题间的连线依据正文中明确引用的轮次生成，线越粗，跨主题引用越多。</p></div>')+
- `<section class="section"><div class="bar"><div><h2 style="display:inline">${home?'研究图谱':'主题关系'}</h2><span class="count">8 个主题　·　181 篇摘要</span></div><a class="textlink" href="${home?'#map':'#index'}">${home?'探索图谱':'研究索引'} ↗</a></div>
- <div class="grid"><div class="graph"><div class="legend">● 主题　· 摘要　─ 跨主题引用</div><svg id="graph" role="group" viewBox="0 0 610 364" aria-label="按引用关系连接的八个研究主题"></svg></div><div class="detail" aria-live="polite"></div></div></section>`+paths();
- if(home)wave(); network(k);
+
+function atlas(k){
+ main.innerHTML='<div class="intro"><a href="#index" class="back">← 研究索引</a><h1>原稿引用图谱</h1><p class="lead">这里保留原稿按八个研究领域划分的引用网络。小点指向记录，线宽反映跨领域提及的次数。按模型阅读请进入<a class="textlink" href="#guide">理论正文</a>。</p></div><div class="grid"><div class="graph"><div class="legend">● 领域　· 记录　─ 跨领域提及</div><svg id="graph" role="group" viewBox="0 0 610 364" aria-label="按引用关系连接的八个研究领域"></svg></div><div class="detail"></div></div>';network(k);
 }
 function library(k,keyword){
- main.innerHTML=`<div class="intro">${label('Research library')}<h1>研究索引</h1><p class="lead">按题目、编号、主题或摘要内容检索。每张研究卡片都可以沿引用关系继续阅读。</p></div><div class="filters"><input type="search" placeholder="搜索题目或编号，例如 175、谱隙、热流" aria-label="检索摘要"><select aria-label="筛选主题"><option value="-1">全部主题</option>${topics.map((t,i)=>'<option value="'+i+'">'+t[1]+'</option>').join('')}</select><button>重置</button></div><div id="hits" class="micro" aria-live="polite"></div><div class="indexRows"></div>`;
+ main.innerHTML=`<div class="intro">${label('Research library')}<h1>研究索引</h1><p class="lead">按题目、编号、主题或摘要内容检索。本页保留原始研究编号与领域标签。每条记录都可以回到对应章节。</p></div><div class="bar"><a class="textlink" href="#guide">按理论章节阅读 →</a><a class="textlink" href="#map">原稿引用图谱 ↗</a></div><div class="filters"><input type="search" placeholder="搜索题目或编号，例如 175、谱隙、热流" aria-label="检索摘要"><select aria-label="筛选主题"><option value="-1">全部主题</option>${topics.map((t,i)=>'<option value="'+i+'">'+t[1]+'</option>').join('')}</select><button>重置</button></div><div id="hits" class="micro" aria-live="polite"></div><div class="indexRows"></div>`;
  const input=main.querySelector('input'),select=main.querySelector('select');
  select.value=String(k);input.value=keyword;
  function filter(){
@@ -92,48 +159,32 @@ function library(k,keyword){
  }
  input.oninput=select.onchange=filter; main.querySelector('.filters button').onclick=()=>{input.value='';select.value='-1';filter()};filter();
 }
-async function reader(i){
- const [title,k,refs,summary]=i===0?['统一原理导读',0,[8,57,58,155,169,175,176,177,178,181],'']:notes[i-1],src=i===0?'GUIDE.md':file(i),stamp=location.hash;
+
+function reader(i){
+ const [title,k,refs,summary]=notes[i-1],c=owner(i);
  const refLinks=ids=>ids.length?ids.map(n=>'<a href="#note/'+n+'">'+pad(n)+'　'+notes[n-1][0]+'</a>').join(''):'<span class="dim">未标出轮次</span>';
- const route=routes.find(r=>r[2].includes(i));
- main.innerHTML=`<div class="crumb"><a href="#index">研究索引</a> / <a href="#index/${k}">${topics[k][1]}</a> / ${pad(i)}　研究卡片</div><div class="paper"><div style="min-width:0"><article>正在读取摘要…</article><div class="pager">${i>1?'<a href="#note/'+(i-1)+'">← 上一篇</a>':''}<a href="#index/${k}">同主题摘要</a>${i<notes.length?'<a href="#note/'+(i+1)+'">下一篇 →</a>':''}</div></div><aside>
- <a class="textlink" href="${href(src)}" target="_blank" rel="noopener">在 GitHub 查看 ↗</a>
-  <h4>本文引用</h4>${refLinks(refs)}<h4>引用本文</h4>${refLinks(back(i))}
- ${route?'<h4>同一专题</h4><a href="#route/'+routes.indexOf(route)+'">'+route[0]+'</a>':''}
- <h4>其他阅读</h4>${refLinks(topics[k][4].filter(n=>n!==i&&!refs.includes(n)&&!back(i).includes(n)).slice(0,3))}</aside></div>`;
- try{
-  const raw=i===0?window.FCR.guide:'# '+title+'\n\n'+summary+'\n\n'+(window.FCR.details[i]||'')+'\n\n## 所属主题\n\n'+topics[k][2]+' '+topics[k][3]+'\n\n> 研究摘要 · 这张卡片用于定位问题，不包含完整证明。';
-  const result=document.createElement('template');
-  result.innerHTML=marked.parse(raw.replace(/</g,'&lt;'),{gfm:true});
-  const allowed='A H1 H2 H3 H4 H5 H6 STRONG EM BR HR P PRE CODE TABLE THEAD TBODY TR TH TD BLOCKQUOTE LI OL UL DEL'.split(' ');
-  result.content.querySelectorAll('*').forEach(el=>{
-    if(!allowed.includes(el.tagName)){el.replaceWith(document.createTextNode(el.textContent));return}
-    const to=el.getAttribute('href')||'';
-    for(const a of [...el.attributes])el.removeAttribute(a.name);
-    if(el.tagName==='A'&&/^notes\/[a-z]+\/\d{3}\.md$/.test(to))el.href='#note/'+parseInt(to.split('/').pop());
-    if(el.tagName==='A'&&/^https?:\/\//.test(to)){el.href=to;el.target='_blank';el.rel='noopener noreferrer'}
-  });
-  main.querySelector('article').replaceChildren(result.content);
- }catch(e){if(location.hash===stamp)main.querySelector('article').innerHTML='<h1>'+title+'</h1><p>卡片未能载入。<a href="'+href(src)+'">在 GitHub 打开 →</a></p>'}
+ main.innerHTML=`<div class="crumb"><a href="#index">研究索引</a> / <a href="#chapter/${c.n}">${chapterName(c)}</a> / ${pad(i)}</div>
+ <div class="paper"><div style="min-width:0"><article></article><a class="cta" href="#chapter/${c.n}">回到本章 · ${c.title} →</a></div>
+ <aside><a class="textlink" href="${href(file(i))}">在 GitHub 查看 ↗</a><h4>原稿引用</h4>${refLinks(refs)}<h4>引用这条记录</h4>${refLinks(back(i))}<h4>同一章节</h4>${refLinks(c.ids.filter(n=>n!==i&&!refs.includes(n)&&!back(i).includes(n)).slice(0,3))}</aside></div>`;
+ main.querySelector('article').append(markdown('# '+title+'\n\n'+summary+'\n\n'+(window.FCR.details[i]||'')+'\n\n> 这是原稿的简要记录。完整的问题背景与前后关系请参看所属章节。'));
 }
 function render(){
- const [page='home',id,query]=location.hash.slice(1).split('/');
- const k=+id,group=Number.isInteger(k)&&topics[k]?k:-1;
- let title='自由卷积回归';
- if(page==='guide'){reader(0);title='理论导读';main.querySelector('.crumb').innerHTML='<a href="#home">首页</a> / 理论导读　·　研究框架';main.querySelector('.pager').innerHTML='<a href="#note/8">进入回归模型 →</a>'}
- else if(page==='note'&&Number.isInteger(k)&&notes[k-1]){reader(k);title=notes[k-1][0]}
- else if(page==='index'){let term='';try{term=decodeURIComponent(query||'')}catch{}library(group,term);title='研究索引'}
- else if(page==='about'){title='关于项目';main.innerHTML=`<article class="about"><h1>关于自由卷积回归</h1>
- <p>如果输入和输出都是谱分布，怎样学习它们之间的作用规律？这个项目从模型 Gᵢ = A ⊞ (Hᵢ ⊠ β) 出发。Hᵢ 是输入分布，A 是共同背景，β 是未知系数分布。符号 ⊞ 与 ⊠ 分别表示自由加卷积与自由乘卷积。</p>
- <h2>如何阅读</h2><p>先看<a href="#note/8">第 008 篇的估计问题</a>。再看<a href="#note/57">第 057 篇的抽样模型</a>，比较它与<a href="#note/175">第 175 篇的条件三读</a>。独立谱读数、同一矩阵的特征值和条件复测提供的信息不同，结论不能直接互换。</p>
- <h2>首页的曲线</h2><p>从 ±1 各半的分布出发，加上方差 t 的自由半圆噪声。图中颜色较深的橙线表示当前截面。t &lt; 1 时两段谱之间有空隙，t = 1 时在零点接触，t &gt; 1 时成为一段。横向是谱位置，纵向为密度，各截面沿深度方向平移。</p>
- <p>参数 u 下令 w = (t + √(t² + 16u²))/2。在 w ≥ 1 + u² 的范围，横坐标 x = 2u(1 − 1/w)，密度为 √(w − 1 − u²)/(πt)。详见<a href="https://arxiv.org/abs/1006.3684">半圆自由卷积的从属表示</a>。</p>
- <h2>资料与引用</h2><p>这是由 AI 辅助推导与整理的开放研究笔记，以研究卡片整理尚待复核的推导、数值问题和反例。原始轮次编号保留。图谱按原稿中明确提及的轮次建立关联，主题分类和专题顺序由编辑整理。引用请注明篇名、编号及 Git 提交版本。摘要未经过同行评议，尚未系统核实首创性。</p>
- <p>本站发布按问题重新撰写的摘要与选定推导，未公开实验原件与完整证明。<a href="${repo}">查看项目仓库</a>。</p></article>`}
- else if(page==='route'&&Number.isInteger(k)&&routes[k]){const [t,s,ids]=routes[k];title=t;main.innerHTML='<div class="intro">'+label('Reading path 0'+(k+1))+'<h1>'+t+'</h1><p class="lead">'+s+'</p></div>'+ids.map(n=>row(n)).join('')+paths()}
- else{atlas(page!=='map',group<0?0:group);if(page==='map')title='研究图谱'}
- document.title=title+' · FCR Atlas';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+(page==='note'?'index':page||'home')));window.scrollTo(0,0);
+ const [page,id,q]=location.hash.slice(1).split('/');
+ const k=+id,valid=Number.isInteger(k);let title='自由卷积回归',active=page||'home';
+ if(page==='guide'||page==='branches'){intro(page==='branches');title=page==='guide'?'理论正文':'扩展专题'}
+ else if(page==='chapter'&&valid&&chapters[k-1]){chapter(k);title=chapters[k-1].title;active=k<=5?'guide':'branches'}
+ else if(page==='framework'){main.innerHTML='<div class="crumb"><a href="#guide">← 理论正文</a> / 延伸阅读</div><article class="about"></article>';main.querySelector('article').append(markdown(window.FCR.guide));title='观测距离与自由响应';active='guide'}
+ else if(page==='note'&&valid&&notes[k-1]){reader(k);title=notes[k-1][0];active='index'}
+ else if(page==='index'){let term='';try{term=decodeURIComponent(q||'')}catch{}library(valid&&topics[k]?k:-1,term);title='研究索引'}
+ else if(page==='map'){atlas(valid&&topics[k]?k:0);title='原稿引用图谱';active='index'}
+ else if(page==='route'&&[0,1,2].includes(k)){location.replace('#chapter/'+[4,6,9][k]);return}
+ else if(page==='about'){
+  title='关于项目';main.innerHTML=`<article class="about"><h1>关于自由卷积回归</h1>
+ <p>本站按建模、识别、估计、风险和预测组织理论正文。扩展专题逐项解释不同的观测与算子假设。原始研究编号只用于追溯，编辑分类不代表逻辑依赖。</p>
+ <h2>交互图怎样计算</h2><p>模型甲的背景为中心 3、方差 t = 1/4 的半圆律，系数是等权的 1 与 3。模型乙的系数恒为 2，背景是甲的背景与等权 ±1 分布的自由和。两者的输入均为 δₕ。</p>
+ <p>甲取 d = h，乙取 d = 1。令 w = (t + √(t² + 16d²u²))/2。在 w ≥ d² + u² 的范围，谱值为 3 + 2h + 2u(1 − d²/w)，相应密度为 √(w − d² − u²)/(πt)。这是半圆自由卷积的解析参数曲线，参见<a href="https://arxiv.org/abs/1006.3684">半圆自由卷积的从属表示</a>。</p>
+ <h2>引用与局限</h2><p>本文集由 AI 辅助推导与整理。正文给出选定推导、例子和研究稿结论，尚未经过同行评议或完整的优先权核查。研究索引保留 181 条摘要及原稿中的轮次关联，未包含全部证明、数据与实验代码。引用请注明章节、原编号及版本。</p><a href="${repo}">GitHub 仓库 ↗</a></article>`}
+ else{home();active='home'}
+ document.title=title+' · FCR Atlas';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+active));window.scrollTo(0,0)
 }
-window.addEventListener('hashchange',render);
-render();
-
+window.addEventListener('hashchange',render);render();
