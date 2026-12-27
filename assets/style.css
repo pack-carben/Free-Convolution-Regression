@@ -44,3 +44,18 @@ aside a.current{color:var(--orange);font-weight:700}details{margin:28px 0}summar
 .equation{font-style:normal}.meaning span{white-space:nowrap}
 article sub{font-size:.72em;line-height:0}article blockquote{font-family:"Cambria Math",Georgia,var(--serif)}
 @media(max-width:440px){.keys{gap:6px;letter-spacing:-.03em}.keys span:before{width:12px;margin-right:4px}.spectrum text{font-size:17px}}
+.sectionList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;border-block:1px solid #cddbd4;padding:18px 0;margin:22px 0 34px}
+article .sectionList a{font:15px/1.6 "Segoe UI",sans-serif;text-decoration:none}
+.sectionList a:hover{text-decoration:underline}
+article h2{scroll-margin-top:90px}
+article h3{margin:28px 0 8px;font-size:1.1em}
+article .claim>strong{color:var(--jade)}
+math{font-family:"Cambria Math","STIX Two Math",math}
+.displayMath{display:block;overflow-x:auto;background:#eff5f1;padding:16px 14px;margin:16px 0;border-left:3px solid #7dac9d;line-height:1.45}
+.displayMath math{width:max-content;min-width:max-content;margin:auto;display:block math}
+.inlineMath{display:inline-block;vertical-align:middle;max-width:100%;overflow:auto;line-height:1.5}
+article table{display:block;overflow-x:auto;font-size:.9em;border-collapse:collapse}
+article th,article td{white-space:nowrap;padding:6px 14px;border-bottom:1px solid #cad9d0;text-align:left}
+article th{color:var(--jade)}
+@media(max-width:740px){.sectionList{grid-template-columns:1fr}.displayMath{padding:12px 9px;font-size:.95em}}
+@media print{header,footer,aside,.pager,details,.lab{display:none!important}.paper{display:block}.displayMath{overflow:visible;font-size:11pt;break-inside:avoid}article h2{break-after:avoid}}

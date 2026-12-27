@@ -20,6 +20,12 @@ $$G_i=A\boxplus(H_i\boxtimes\beta).$$
 | [四　误差](GUIDE.md#ch4) | 唯一性为什么不能保证有限样本精度？ |
 | [五　预测](GUIDE.md#ch5) | 为什么预测输出可能比恢复整条系数更容易？ |
 
+## 从样本到预测
+
+[第 3.7 节](https://pack-carben.github.io/Free-Convolution-Regression/#chapter/3/7) 给出可复算的模拟数据。在仓库根目录运行 `node example.cjs`。程序仅使用 Node.js，按两档独立谱读数估计整条系数分布，输出候选节点、拟合残差与真实 Wasserstein 距离。
+
+[第 4.4 节](https://pack-carben.github.io/Free-Convolution-Regression/#chapter/4/4) 从观测误差推到系数误差。[第 5.4 节](https://pack-carben.github.io/Free-Convolution-Regression/#chapter/5/4) 给出新输入下的预测集合。第 4 章的对数风险结论限定于指定的独立读数实验，单个随机矩阵的相关特征值需要单独的误差控制。
+
 ## 变更假设后的四个专题
 
 - [同一输入重复测量](GUIDE.md#ch6)　增加条件观测后，何时三读可以消除二读歧义？
@@ -31,6 +37,6 @@ $$G_i=A\boxplus(H_i\boxtimes\beta).$$
 
 ## 资料说明
 
-本文集由 AI 辅助推导与编辑，仍需独立复核，未经同行评议，未确认首创性。不同章节的观测条件和风险目标不完全相同。公开版收录理论讲解、选定推导及研究摘要，不包含全部证明与原始实验。引用请注明章节、研究编号与 Git 版本。
+本文集由 AI 辅助推导与编辑，仍需独立复核，未经同行评议，未确认首创性。不同章节的观测条件和风险目标不完全相同。公开版收录理论讲解、主线证明、模拟程序及研究摘要，不包含全部证明与原始实验。引用请注明章节、研究编号与 Git 版本。
 
-站点可直接打开 index.html。修改 assets/book.js 或 assets/catalog.js 后运行 `node build.cjs`，可检查每条记录的章节归属并重建 Markdown 文档。阅读器使用 [Marked 15.0.12](assets/marked.LICENSE.md)。
+站点可直接打开 index.html。修改 assets/book.js 或 assets/catalog.js 后运行 `node build.cjs`，可检查每条记录的章节归属并重建 Markdown 文档。阅读器使用 [Marked 15.0.12](assets/marked.LICENSE.md) 和 [KaTeX 0.16.22](assets/katex.LICENSE.txt)，公式由浏览器原生 MathML 排版。

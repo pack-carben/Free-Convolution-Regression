@@ -74,7 +74,9 @@ function intro(branch=false){
  `<div class="intro compact">${label('Theory · 01 — 05')}<h1>自由卷积回归的基本理论</h1><p class="lead">每组实验给出一对谱。让同一条系数分布和同一条背景谱解释所有组，再用没有参与拟合的新组检验预测。</p>${formula}</div>
  <div class="section mainline"><div class="chapterintro"><h2>三个层次</h2><p><b>总体。</b> 如果知道每个谱的精确形状，β 是否唯一？</p><p><b>样本。</b> 只看到相关的特征值，怎样恢复 β，误差多大？</p><p><b>预测。</b> 如果只关心新组输出，必须准确恢复系数吗？</p></div><div>${list(0,5)}</div></div><div class="bar"><a class="textlink" href="#branches">四个扩展专题 →</a><a href="#framework">延伸阅读 · 观测距离与自由响应 ↗</a></div>`
 }
-function markdown(raw){
+function markdown(raw,typeset=false){
+ const math=[];
+ if(typeset) raw=raw.replace(/(\$\$?)([\s\S]*?)\1/g,(_,mark,x)=>'`FCRMATH'+(math.push([x.trim(),mark.length===2])-1)+'`');
  const result=document.createElement('template');
  result.innerHTML=marked.parse(raw.replace(/</g,'&lt;'),{gfm:true});
  const allowed='A H1 H2 H3 H4 H5 H6 STRONG EM BR HR P PRE CODE TABLE THEAD TBODY TR TH TD BLOCKQUOTE LI OL UL DEL'.split(' ');
@@ -97,6 +99,17 @@ function markdown(raw){
   }
   fragment.append(node.data.slice(pos));node.replaceWith(fragment);
  }
+ if(typeset)result.content.querySelectorAll('code').forEach(el=>{
+  const id=/^FCRMATH(\d+)$/.exec(el.textContent);
+  if(!id)return;
+  const [expr,displayMode]=math[+id[1]];
+  const parent=el.parentElement,solo=displayMode&&parent?.tagName==='P'&&parent.childNodes.length===1;
+  const box=document.createElement(solo?'div':'span');
+  box.className=displayMode?'displayMath':'inlineMath';
+  if(displayMode)box.tabIndex=0;
+  katex.render(expr,box,{output:'mathml',displayMode,throwOnError:true,strict:'ignore',trust:false});
+  (solo?parent:el).replaceWith(box);
+ });
  return result.content;
 }
 function chapter(n){
@@ -108,9 +121,17 @@ function chapter(n){
  <div class="pager">${prior?jump(prior):'<a href="#guide">理论总览</a>'}${n===5?'<a href="#branches">下一步 · 扩展专题 →</a>':next?jump(next)+' →':'<a href="#guide">返回理论总览 →</a>'}</div>
  <details><summary>查阅本章合并的 ${c.ids.length} 条研究记录</summary>${c.ids.map(i=>row(i)).join('')}</details></div>
  <aside><h4>理论主线</h4>${chapters.slice(0,5).map(jump).join('')}<h4>扩展专题</h4>${chapters.slice(5).map(jump).join('')}<h4>与本章相连</h4>${refs.map(r=>'<a href="#chapter/'+r+'">'+chapters[r-1].title+' ↗</a>').join('')}</aside></div>`;
- const a=main.querySelector('article');a.append(markdown(c.body));
- main.querySelectorAll('aside a').forEach(link=>link.classList.toggle('current',link.hash===location.hash));
- if([2,5,7].includes(n)){a.querySelector('h2:nth-of-type(2)').insertAdjacentHTML('beforebegin',experiment());plot()}
+ const a=main.querySelector('article');a.append(markdown(c.body,true));
+ const toc=document.createElement('div');toc.className='sectionList';
+ const heads=[...a.querySelectorAll('h2')];
+ heads.forEach((h,i)=>{
+  h.id='section-'+(i+1);
+  const link=document.createElement('a');link.href='#chapter/'+n+'/'+(i+1);link.textContent=h.textContent;toc.append(link)
+ });
+ a.querySelector('h1').after(toc);
+ a.querySelectorAll('p>strong:first-child').forEach(el=>el.parentNode.classList.add('claim'));
+ main.querySelectorAll('aside a').forEach(link=>link.classList.toggle('current',link.hash==="#chapter/"+n));
+ if([2,5,7].includes(n)){heads[n===2?4:n===5?5:1].insertAdjacentHTML('beforebegin',experiment());plot()}
 }
 const links=Array.from({length:8},()=>Array(8).fill(0));
 for(const [,a,refs] of notes)for(const i of refs){const b=notes[i-1][1];links[a][b]++;links[b][a]++}
@@ -185,6 +206,6 @@ function render(){
  <p>甲取 d = h，乙取 d = 1。令 w = (t + √(t² + 16d²u²))/2。在 w ≥ d² + u² 的范围，谱值为 3 + 2h + 2u(1 − d²/w)，相应密度为 √(w − d² − u²)/(πt)。这是半圆自由卷积的解析参数曲线，参见<a href="https://arxiv.org/abs/1006.3684">半圆自由卷积的从属表示</a>。</p>
  <h2>引用与局限</h2><p>本文集由 AI 辅助推导与整理。正文给出选定推导、例子和研究稿结论，尚未经过同行评议或完整的优先权核查。研究索引保留 181 条摘要及原稿中的轮次关联，未包含全部证明、数据与实验代码。引用请注明章节、原编号及版本。</p><a href="${repo}">GitHub 仓库 ↗</a></article>`}
  else{home();active='home'}
- document.title=title+' · FCR Atlas';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+active));window.scrollTo(0,0)
+ document.title=title+' · FCR Atlas';document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.hash==='#'+active));window.scrollTo(0,0);if(page==="chapter"&&q)document.getElementById("section-"+q)?.scrollIntoView()
 }
 window.addEventListener('hashchange',render);render();
